@@ -3,7 +3,6 @@ import {
   check,
   index,
   integer,
-  jsonb,
   pgTable,
   serial,
   text,
@@ -12,115 +11,6 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-
-export const emotions = pgTable(
-  'emotions',
-  {
-    emotionId: serial('emotionId').primaryKey(),
-    slug: text('slug').notNull(),
-    name: text('name').notNull(),
-    description: text('description'),
-    createdAt: timestamp('createdAt', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    updatedAt: timestamp('updatedAt', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => ({
-    emotionsSlugUnique: uniqueIndex('emotions_slug_unique').on(table.slug),
-    emotionsSlugLowercaseCheck: check(
-      'emotions_slug_lowercase_check',
-      sql`${table.slug} = lower(${table.slug})`,
-    ),
-  }),
-);
-
-export const scriptures = pgTable(
-  'scriptures',
-  {
-    scriptureId: serial('scriptureId').primaryKey(),
-    emotionId: integer('emotionId')
-      .notNull()
-      .references(() => emotions.emotionId, { onDelete: 'cascade' }),
-    reference: text('reference').notNull(),
-    verseText: text('verseText').notNull(),
-    translation: text('translation').notNull().default('NIV'),
-    displayOrder: integer('displayOrder').notNull(),
-    contextChapterReference: text('contextChapterReference')
-      .notNull()
-      .default(''),
-    contextSummary: text('contextSummary').notNull().default(''),
-    fullContext: text('fullContext').notNull().default(''),
-    contextSourceName: text('contextSourceName')
-      .notNull()
-      .default('Seeded Study Context'),
-    createdAt: timestamp('createdAt', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    updatedAt: timestamp('updatedAt', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => ({
-    scripturesEmotionDisplayOrderUnique: uniqueIndex(
-      'scriptures_emotion_display_order_unique',
-    ).on(table.emotionId, table.displayOrder),
-    scripturesReferenceIndex: index('scriptures_reference_idx').on(
-      table.reference,
-    ),
-    scripturesDisplayOrderPositiveCheck: check(
-      'scriptures_display_order_positive_check',
-      sql`${table.displayOrder} > 0`,
-    ),
-  }),
-);
-
-export const scriptureVerses = pgTable(
-  'scripture_verses',
-  {
-    verseId: serial('verseId').primaryKey(),
-    translation: text('translation').notNull().default('KJV'),
-    book: text('book').notNull(),
-    chapter: integer('chapter').notNull(),
-    verse: integer('verse').notNull(),
-    reference: text('reference').notNull(),
-    verseText: text('verseText').notNull(),
-    createdAt: timestamp('createdAt', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    updatedAt: timestamp('updatedAt', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => ({
-    scriptureVersesUnique: uniqueIndex('scripture_verses_unique').on(
-      table.translation,
-      table.book,
-      table.chapter,
-      table.verse,
-    ),
-    /* Reader/search filter by translation first; unique index below also supports (translation, book, chapter, verse). */
-    scriptureVersesBookChapterVerseIdx: index(
-      'scripture_verses_book_chapter_verse_idx',
-    ).on(table.book, table.chapter, table.verse),
-    scriptureVersesReferenceIdx: index('scripture_verses_reference_idx').on(
-      table.reference,
-    ),
-    scriptureVersesTextFtsIdx: index('scripture_verses_text_fts_idx').using(
-      'gin',
-      sql`to_tsvector('simple', ${table.verseText})`,
-    ),
-    scriptureVersesChapterPositiveCheck: check(
-      'scripture_verses_chapter_positive_check',
-      sql`${table.chapter} > 0`,
-    ),
-    scriptureVersesVersePositiveCheck: check(
-      'scripture_verses_verse_positive_check',
-      sql`${table.verse} > 0`,
-    ),
-  }),
-);
 
 export const users = pgTable(
   'users',
@@ -204,7 +94,6 @@ export const authAuditEvents = pgTable(
     authAuditEventsTypeIdx: index('auth_audit_events_type_idx').on(
       table.eventType,
     ),
-    /* Event type strings must match `AUTH_AUDIT_EVENT_TYPES` in `shared/auth-audit-contracts.ts`. */
     authAuditEventsEventTypeCheck: check(
       'auth_audit_events_event_type_check',
       sql`${table.eventType} in (
@@ -218,175 +107,6 @@ export const authAuditEvents = pgTable(
     authAuditEventsOutcomeCheck: check(
       'auth_audit_events_outcome_check',
       sql`${table.outcome} in ('success', 'failure')`,
-    ),
-  }),
-);
-
-export const savedScriptureItems = pgTable(
-  'saved_scripture_items',
-  {
-    savedId: serial('savedId').primaryKey(),
-    deviceId: text('deviceId'),
-    ownerUserId: uuid('ownerUserId').references(() => users.userId, {
-      onDelete: 'cascade',
-    }),
-    label: text('label'),
-    saveGroupId: uuid('saveGroupId'),
-    note: text('note'),
-    translation: text('translation').notNull(),
-    book: text('book').notNull(),
-    chapter: integer('chapter').notNull(),
-    verseStart: integer('verseStart').notNull(),
-    verseEnd: integer('verseEnd').notNull(),
-    reference: text('reference').notNull(),
-    sourceMode: text('sourceMode').notNull().default('local'),
-    queryText: text('queryText'),
-    createdAt: timestamp('createdAt', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => ({
-    savedScriptureItemsDeviceIdx: index('saved_scripture_items_device_idx').on(
-      table.deviceId,
-    ),
-    savedScriptureItemsOwnerUserIdx: index(
-      'saved_scripture_items_owner_user_idx',
-    ).on(table.ownerUserId),
-    savedScriptureItemsDeviceCreatedSortIdx: index(
-      'saved_scripture_items_device_created_sort_idx',
-    ).on(table.deviceId, table.createdAt, table.savedId),
-    savedScriptureItemsOwnerCreatedSortIdx: index(
-      'saved_scripture_items_owner_created_sort_idx',
-    ).on(table.ownerUserId, table.createdAt, table.savedId),
-    savedScriptureItemsSaveGroupIdx: index(
-      'saved_scripture_items_save_group_idx',
-    ).on(table.saveGroupId),
-    savedScriptureItemsOwnerGroupCreatedIdx: index(
-      'saved_scripture_items_owner_group_created_idx',
-    ).on(table.ownerUserId, table.saveGroupId, table.createdAt, table.savedId),
-    savedScriptureItemsDeviceGroupCreatedIdx: index(
-      'saved_scripture_items_device_group_created_idx',
-    ).on(table.deviceId, table.saveGroupId, table.createdAt, table.savedId),
-    savedScriptureItemsOwnerChapterScopeIdx: index(
-      'saved_scripture_items_owner_chapter_scope_idx',
-    )
-      .on(table.ownerUserId, table.translation, table.book, table.chapter)
-      .where(sql`${table.ownerUserId} is not null`),
-    savedScriptureItemsDeviceChapterScopeIdx: index(
-      'saved_scripture_items_device_chapter_scope_idx',
-    )
-      .on(table.deviceId, table.translation, table.book, table.chapter)
-      .where(
-        sql`${table.ownerUserId} is null and ${table.deviceId} is not null`,
-      ),
-    savedScriptureItemsUnique: uniqueIndex(
-      'saved_scripture_items_device_reference_unique',
-    )
-      .on(
-        table.deviceId,
-        table.translation,
-        table.book,
-        table.chapter,
-        table.verseStart,
-        table.verseEnd,
-      )
-      .where(sql`${table.ownerUserId} is null`),
-    savedScriptureItemsOwnerUnique: uniqueIndex(
-      'saved_scripture_items_owner_reference_unique',
-    )
-      .on(
-        table.ownerUserId,
-        table.translation,
-        table.book,
-        table.chapter,
-        table.verseStart,
-        table.verseEnd,
-      )
-      .where(sql`${table.ownerUserId} is not null`),
-    savedScriptureItemsChapterPositiveCheck: check(
-      'saved_scripture_items_chapter_positive_check',
-      sql`${table.chapter} > 0`,
-    ),
-    savedScriptureItemsVerseStartPositiveCheck: check(
-      'saved_scripture_items_verse_start_positive_check',
-      sql`${table.verseStart} > 0`,
-    ),
-    savedScriptureItemsVerseEndPositiveCheck: check(
-      'saved_scripture_items_verse_end_positive_check',
-      sql`${table.verseEnd} > 0`,
-    ),
-    savedScriptureItemsVerseRangeCheck: check(
-      'saved_scripture_items_verse_range_check',
-      sql`${table.verseEnd} >= ${table.verseStart}`,
-    ),
-    savedScriptureItemsOwnerOrDeviceCheck: check(
-      'saved_scripture_items_owner_or_device_check',
-      sql`${table.ownerUserId} is not null or ${table.deviceId} is not null`,
-    ),
-    /* Values must match Zod `sourceMode` on POST/PATCH saved-scripture APIs. */
-    savedScriptureItemsSourceModeCheck: check(
-      'saved_scripture_items_source_mode_check',
-      sql`${table.sourceMode} in ('local', 'remote')`,
-    ),
-    savedScriptureItemsNoteLengthCheck: check(
-      'saved_scripture_items_note_length_check',
-      sql`${table.note} is null or char_length(${table.note}) <= 4000`,
-    ),
-  }),
-);
-
-export const readerState = pgTable(
-  'reader_state',
-  {
-    userId: uuid('userId')
-      .primaryKey()
-      .references(() => users.userId, { onDelete: 'cascade' }),
-    preferences: jsonb('preferences'),
-    bookmarkBook: text('bookmarkBook'),
-    bookmarkChapter: integer('bookmarkChapter'),
-    bookmarkVerse: integer('bookmarkVerse'),
-    bookmarkTranslation: text('bookmarkTranslation'),
-    bookmarkScrollOffset: integer('bookmarkScrollOffset'),
-    createdAt: timestamp('createdAt', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    updatedAt: timestamp('updatedAt', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => ({
-    readerStateBookmarkChapterPositiveCheck: check(
-      'reader_state_bookmark_chapter_positive_check',
-      sql`${table.bookmarkChapter} is null or ${table.bookmarkChapter} > 0`,
-    ),
-    readerStateBookmarkVersePositiveCheck: check(
-      'reader_state_bookmark_verse_positive_check',
-      sql`${table.bookmarkVerse} is null or ${table.bookmarkVerse} > 0`,
-    ),
-    readerStateBookmarkScrollOffsetCheck: check(
-      'reader_state_bookmark_scroll_offset_check',
-      sql`${table.bookmarkScrollOffset} is null or ${table.bookmarkScrollOffset} >= 0`,
-    ),
-    readerStateBookmarkTupleCheck: check(
-      'reader_state_bookmark_tuple_check',
-      sql`(
-        ${table.bookmarkBook} is null and
-        ${table.bookmarkChapter} is null and
-        ${table.bookmarkVerse} is null and
-        ${table.bookmarkTranslation} is null and
-        ${table.bookmarkScrollOffset} is null
-      ) or (
-        ${table.bookmarkBook} is not null and
-        ${table.bookmarkChapter} is not null and
-        ${table.bookmarkVerse} is not null and
-        ${table.bookmarkTranslation} is not null and
-        ${table.bookmarkScrollOffset} is not null
-      )`,
-    ),
-    /* Allowed codes must match `SUPPORTED_SCRIPTURE_TRANSLATIONS` in `shared/scripture-search-contracts.ts`. */
-    readerStateBookmarkTranslationCheck: check(
-      'reader_state_bookmark_translation_check',
-      sql`${table.bookmarkTranslation} is null or ${table.bookmarkTranslation} in ('KJV', 'ASV', 'WEB')`,
     ),
   }),
 );
@@ -511,6 +231,9 @@ export const prayerSessions = pgTable(
     listId: integer('listId').references(() => prayerLists.listId, {
       onDelete: 'set null',
     }),
+    partnerId: integer('partnerId').references(() => prayerPartners.partnerId, {
+      onDelete: 'set null',
+    }),
     listNameSnapshot: text('listNameSnapshot').notNull(),
     note: text('note'),
     createdAt: timestamp('createdAt', { withTimezone: true })
@@ -526,6 +249,9 @@ export const prayerSessions = pgTable(
       table.createdAt,
       table.prayerSessionId,
     ),
+    prayerSessionsPartnerCreatedIdx: index(
+      'prayer_sessions_partner_created_idx',
+    ).on(table.partnerId, table.createdAt, table.prayerSessionId),
     prayerSessionsListNameSnapshotLengthCheck: check(
       'prayer_sessions_list_name_snapshot_length_check',
       sql`char_length(${table.listNameSnapshot}) <= 120`,
@@ -533,6 +259,13 @@ export const prayerSessions = pgTable(
     prayerSessionsNoteLengthCheck: check(
       'prayer_sessions_note_length_check',
       sql`${table.note} is null or char_length(${table.note}) <= 4000`,
+    ),
+    prayerSessionsListOrPartnerXorCheck: check(
+      'prayer_sessions_list_or_partner_xor_check',
+      sql`(
+        (${table.listId} is not null)::int +
+        (${table.partnerId} is not null)::int
+      ) = 1`,
     ),
   }),
 );
