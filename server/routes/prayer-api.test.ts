@@ -16,6 +16,9 @@ const addPrayerListMemberMock = vi.fn();
 const reorderPrayerListMembersMock = vi.fn();
 const readPrayerSessionsMock = vi.fn();
 const createPrayerSessionMock = vi.fn();
+const readPartnerPrayerSessionsMock = vi.fn();
+const createPartnerPrayerSessionMock = vi.fn();
+const readRecentPrayerSessionsMock = vi.fn();
 const readPrayerInsightsMock = vi.fn();
 const upsertPrayerReminderSettingsMock = vi.fn();
 
@@ -53,6 +56,12 @@ vi.mock('@server/services/prayer-service.js', () => ({
     readPrayerSessionsMock(...args),
   createPrayerSession: (...args: unknown[]): unknown =>
     createPrayerSessionMock(...args),
+  readPartnerPrayerSessions: (...args: unknown[]): unknown =>
+    readPartnerPrayerSessionsMock(...args),
+  createPartnerPrayerSession: (...args: unknown[]): unknown =>
+    createPartnerPrayerSessionMock(...args),
+  readRecentPrayerSessions: (...args: unknown[]): unknown =>
+    readRecentPrayerSessionsMock(...args),
   readPrayerInsights: (...args: unknown[]): unknown =>
     readPrayerInsightsMock(...args),
   upsertPrayerReminderSettings: (...args: unknown[]): unknown =>
@@ -89,6 +98,9 @@ describe('prayer routes', () => {
     reorderPrayerListMembersMock.mockReset();
     readPrayerSessionsMock.mockReset();
     createPrayerSessionMock.mockReset();
+    readPartnerPrayerSessionsMock.mockReset();
+    createPartnerPrayerSessionMock.mockReset();
+    readRecentPrayerSessionsMock.mockReset();
     readPrayerInsightsMock.mockReset();
     upsertPrayerReminderSettingsMock.mockReset();
   });
@@ -298,6 +310,7 @@ describe('prayer routes', () => {
       prayerSessionId: 2,
       ownerUserId: 'user-test-1',
       listId: 9,
+      partnerId: null,
       listNameSnapshot: 'Bible Study',
       note: 'Prayed before meeting',
       createdAt: new Date().toISOString(),
@@ -308,5 +321,49 @@ describe('prayer routes', () => {
       .send({ note: 'Prayed before meeting' })
       .expect(201);
     expect(res.body.data.prayerSessionId).toBe(2);
+  });
+
+  it('creates a prayer session for a partner', async () => {
+    createPartnerPrayerSessionMock.mockResolvedValue({
+      prayerSessionId: 3,
+      ownerUserId: 'user-test-1',
+      listId: null,
+      partnerId: 4,
+      listNameSnapshot: 'Partner: Alex',
+      note: null,
+      createdAt: new Date().toISOString(),
+    });
+    const res = await request(app)
+      .post('/api/prayer-partners/4/sessions')
+      .set('cookie', sessionCookie)
+      .send({})
+      .expect(201);
+    expect(createPartnerPrayerSessionMock).toHaveBeenCalledWith({
+      ownerUserId: 'user-test-1',
+      partnerId: 4,
+      note: undefined,
+    });
+    expect(res.body.data.partnerId).toBe(4);
+  });
+
+  it('returns recent prayer sessions', async () => {
+    readRecentPrayerSessionsMock.mockResolvedValue([
+      {
+        prayerSessionId: 1,
+        ownerUserId: 'user-test-1',
+        listId: 9,
+        partnerId: null,
+        listNameSnapshot: 'Morning list',
+        note: null,
+        createdAt: new Date().toISOString(),
+        source: 'list',
+        label: 'Group prayer · Morning list',
+      },
+    ]);
+    const res = await request(app)
+      .get('/api/prayer/sessions/recent')
+      .set('cookie', sessionCookie)
+      .expect(200);
+    expect(res.body.data[0].label).toContain('Group prayer');
   });
 });

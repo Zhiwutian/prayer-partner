@@ -7,6 +7,8 @@ export type PrayerPartner = {
   isArchived: boolean;
   noteCount?: number;
   lastNoteAt?: string | null;
+  /** Last partner-only prayer session (not list sessions). */
+  lastPrayedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -35,9 +37,17 @@ export type PrayerSession = {
   prayerSessionId: number;
   ownerUserId: string;
   listId: number | null;
+  partnerId: number | null;
   listNameSnapshot: string;
   note: string | null;
   createdAt: string;
+};
+
+export type PrayerSessionSource = 'list' | 'partner';
+
+export type RecentPrayerSession = PrayerSession & {
+  source: PrayerSessionSource;
+  label: string;
 };
 
 export type PrayerPartnerNote = {
@@ -90,7 +100,7 @@ export type UpdatePrayerPartnerNoteRequest = {
   note: string;
 };
 
-/** Consecutive prayer days are based on UTC calendar days of list prayer sessions. */
+/** Consecutive prayer days use all sessions (list and partner). */
 export type PrayerStreakInsight = {
   currentDays: number;
   longestDays: number;

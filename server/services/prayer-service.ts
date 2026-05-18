@@ -24,6 +24,7 @@ type UserPrayerSettingsRow = typeof userPrayerSettings.$inferSelect;
 type PrayerPartnerWithActivity = PrayerPartnerRow & {
   noteCount: number;
   lastNoteAt: Date | null;
+  lastPrayedAt: Date | null;
 };
 type PrayerListWithActivity = PrayerListRow & {
   sessionCount: number;
@@ -143,11 +144,14 @@ async function applyMemberOrder(
 }
 
 function partnerActivityDate(partner: PrayerPartnerWithActivity): number {
+  const lastPrayedAtMs = partner.lastPrayedAt
+    ? new Date(partner.lastPrayedAt).getTime()
+    : 0;
   const lastNoteAtMs = partner.lastNoteAt
     ? new Date(partner.lastNoteAt).getTime()
     : 0;
   const updatedAtMs = new Date(partner.updatedAt).getTime();
-  return Math.max(lastNoteAtMs, updatedAtMs);
+  return Math.max(lastPrayedAtMs, lastNoteAtMs, updatedAtMs);
 }
 
 function listActivityDate(list: PrayerListWithActivity): number {
@@ -165,20 +169,35 @@ async function enrichPrayerPartnersWithActivity(
 ): Promise<PrayerPartnerWithActivity[]> {
   if (rows.length === 0) return [];
   const partnerIds = rows.map((row) => row.partnerId);
-  const noteRows = await db
-    .select({
-      partnerId: prayerPartnerNotes.partnerId,
-      noteCount: sql<number>`count(*)`,
-      lastNoteAt: sql<Date | null>`max(${prayerPartnerNotes.createdAt})`,
-    })
-    .from(prayerPartnerNotes)
-    .where(
-      and(
-        eq(prayerPartnerNotes.ownerUserId, ownerUserId),
-        inArray(prayerPartnerNotes.partnerId, partnerIds),
-      ),
-    )
-    .groupBy(prayerPartnerNotes.partnerId);
+  const [noteRows, sessionRows] = await Promise.all([
+    db
+      .select({
+        partnerId: prayerPartnerNotes.partnerId,
+        noteCount: sql<number>`count(*)`,
+        lastNoteAt: sql<Date | null>`max(${prayerPartnerNotes.createdAt})`,
+      })
+      .from(prayerPartnerNotes)
+      .where(
+        and(
+          eq(prayerPartnerNotes.ownerUserId, ownerUserId),
+          inArray(prayerPartnerNotes.partnerId, partnerIds),
+        ),
+      )
+      .groupBy(prayerPartnerNotes.partnerId),
+    db
+      .select({
+        partnerId: prayerSessions.partnerId,
+        lastPrayedAt: sql<Date | null>`max(${prayerSessions.createdAt})`,
+      })
+      .from(prayerSessions)
+      .where(
+        and(
+          eq(prayerSessions.ownerUserId, ownerUserId),
+          inArray(prayerSessions.partnerId, partnerIds),
+        ),
+      )
+      .groupBy(prayerSessions.partnerId),
+  ]);
   const notesByPartner = new Map<
     number,
     { noteCount: number; lastNoteAt: Date | null }
@@ -190,12 +209,18 @@ async function enrichPrayerPartnersWithActivity(
       lastNoteAt: row.lastNoteAt,
     });
   }
+  const sessionsByPartner = new Map<number, Date | null>();
+  for (const row of sessionRows) {
+    if (row.partnerId === null) continue;
+    sessionsByPartner.set(row.partnerId, row.lastPrayedAt);
+  }
   return rows.map((row) => {
     const noteInfo = notesByPartner.get(row.partnerId);
     return {
       ...row,
       noteCount: noteInfo?.noteCount ?? 0,
       lastNoteAt: noteInfo?.lastNoteAt ?? null,
+      lastPrayedAt: sessionsByPartner.get(row.partnerId) ?? null,
     };
   });
 }
@@ -775,6 +800,27 @@ export async function readPrayerSessions(
     );
 }
 
+export async function readPartnerPrayerSessions(
+  ownerUserId: string,
+  partnerId: number,
+): Promise<PrayerSessionRow[]> {
+  const db = requireDb();
+  await requireOwnedPartner(db, ownerUserId, partnerId);
+  return db
+    .select()
+    .from(prayerSessions)
+    .where(
+      and(
+        eq(prayerSessions.ownerUserId, ownerUserId),
+        eq(prayerSessions.partnerId, partnerId),
+      ),
+    )
+    .orderBy(
+      desc(prayerSessions.createdAt),
+      desc(prayerSessions.prayerSessionId),
+    );
+}
+
 export async function createPrayerSession(input: {
   ownerUserId: string;
   listId: number;
@@ -787,6 +833,7 @@ export async function createPrayerSession(input: {
     .values({
       ownerUserId: input.ownerUserId,
       listId: input.listId,
+      partnerId: null,
       listNameSnapshot: list.name,
       note: normalizeOptionalText(input.note),
     })
@@ -796,6 +843,79 @@ export async function createPrayerSession(input: {
   }
   prayerStreakCache.delete(input.ownerUserId);
   return created;
+}
+
+export async function createPartnerPrayerSession(input: {
+  ownerUserId: string;
+  partnerId: number;
+  note?: string | null;
+}): Promise<PrayerSessionRow> {
+  const db = requireDb();
+  const partner = await requireOwnedPartner(
+    db,
+    input.ownerUserId,
+    input.partnerId,
+  );
+  const [created] = await db
+    .insert(prayerSessions)
+    .values({
+      ownerUserId: input.ownerUserId,
+      listId: null,
+      partnerId: input.partnerId,
+      listNameSnapshot: `Partner: ${partner.name}`,
+      note: normalizeOptionalText(input.note),
+    })
+    .returning();
+  if (!created) {
+    throw new ClientError(500, 'failed to create prayer session');
+  }
+  prayerStreakCache.delete(input.ownerUserId);
+  return created;
+}
+
+function partnerNameFromSnapshot(snapshot: string): string | null {
+  const prefix = 'Partner: ';
+  if (!snapshot.startsWith(prefix)) return null;
+  const name = snapshot.slice(prefix.length).trim();
+  return name.length > 0 ? name : null;
+}
+
+export type RecentPrayerSessionRow = PrayerSessionRow & {
+  source: 'list' | 'partner';
+  label: string;
+};
+
+export async function readRecentPrayerSessions(
+  ownerUserId: string,
+  limit = 20,
+): Promise<RecentPrayerSessionRow[]> {
+  const db = requireDb();
+  const clampedLimit = Math.max(1, Math.min(limit, 50));
+  const rows = await db
+    .select()
+    .from(prayerSessions)
+    .where(eq(prayerSessions.ownerUserId, ownerUserId))
+    .orderBy(
+      desc(prayerSessions.createdAt),
+      desc(prayerSessions.prayerSessionId),
+    )
+    .limit(clampedLimit);
+  return rows.map((row) => {
+    if (row.partnerId !== null) {
+      const partnerName =
+        partnerNameFromSnapshot(row.listNameSnapshot) ?? row.listNameSnapshot;
+      return {
+        ...row,
+        source: 'partner' as const,
+        label: `Prayed for ${partnerName}`,
+      };
+    }
+    return {
+      ...row,
+      source: 'list' as const,
+      label: `Group prayer · ${row.listNameSnapshot}`,
+    };
+  });
 }
 
 function addDaysUtc(isoDate: string, delta: number): string {

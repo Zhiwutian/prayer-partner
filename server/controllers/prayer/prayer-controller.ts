@@ -28,6 +28,9 @@ import {
   readPrayerInsights,
   readPrayerPartners,
   readPrayerSessions,
+  readPartnerPrayerSessions,
+  readRecentPrayerSessions,
+  createPartnerPrayerSession,
   removePrayerList,
   removePrayerListMember,
   removePrayerPartner,
@@ -41,6 +44,10 @@ import {
 
 const includeArchivedQuerySchema = z.object({
   includeArchived: z.coerce.boolean().optional().default(false),
+});
+
+const recentSessionsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).optional().default(20),
 });
 
 const idParamsSchema = z.object({
@@ -370,6 +377,37 @@ export const postPrayerListSession = asyncHandler(async (req, res) => {
   const payload = await createPrayerSession({
     ownerUserId,
     listId: params.listId,
+    note: body.note,
+  });
+  sendSuccess(res, payload, 201);
+});
+
+export const getPrayerRecentSessions = asyncHandler(async (req, res) => {
+  const ownerUserId = requireSessionUserId(req);
+  const query = recentSessionsQuerySchema.parse(req.query);
+  const payload = await readRecentPrayerSessions(ownerUserId, query.limit);
+  sendSuccess(res, payload);
+});
+
+export const getPrayerPartnerSessions = asyncHandler(async (req, res) => {
+  const ownerUserId = requireSessionUserId(req);
+  const params = partnerIdParamsSchema.parse(req.params);
+  const payload = await readPartnerPrayerSessions(
+    ownerUserId,
+    params.partnerId,
+  );
+  sendSuccess(res, payload);
+});
+
+export const postPrayerPartnerSession = asyncHandler(async (req, res) => {
+  const ownerUserId = requireSessionUserId(req);
+  const params = partnerIdParamsSchema.parse(req.params);
+  const body = createPrayerSessionBodySchema.parse(
+    req.body,
+  ) as CreatePrayerSessionRequest;
+  const payload = await createPartnerPrayerSession({
+    ownerUserId,
+    partnerId: params.partnerId,
     note: body.note,
   });
   sendSuccess(res, payload, 201);

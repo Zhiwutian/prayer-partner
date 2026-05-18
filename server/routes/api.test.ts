@@ -47,22 +47,18 @@ describe('api routes', () => {
     expect(res.body.data.database).toBe('not_configured');
   });
 
-  it('returns 503 from /api/emotions when database is unavailable', async () => {
-    getDrizzleDbMock.mockReturnValue(null);
-
-    const res = await request(app).get('/api/emotions').expect(503);
+  it('returns 401 from /api/prayer-partners without session', async () => {
+    const res = await request(app).get('/api/prayer-partners').expect(401);
     expect(res.body.error).toEqual(
       expect.objectContaining({
         code: 'client_error',
-        message: expect.stringContaining('database is not configured'),
+        message: expect.stringContaining('authentication required'),
       }),
     );
   });
 
-  it('returns 401 from /api/admin/scripture-sources without auth token', async () => {
-    const res = await request(app)
-      .get('/api/admin/scripture-sources')
-      .expect(401);
+  it('returns 401 from /api/admin/users without auth token', async () => {
+    const res = await request(app).get('/api/admin/users').expect(401);
     expect(res.body.error).toEqual(
       expect.objectContaining({
         code: 'client_error',

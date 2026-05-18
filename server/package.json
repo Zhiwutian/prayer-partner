@@ -1,5 +1,5 @@
 {
-  "name": "full-stack-project-template-server",
+  "name": "prayer-partner-server",
   "version": "1.0.0",
   "type": "module",
   "main": "server.js",
@@ -11,9 +11,6 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx scripts/seed.ts",
-    "db:sync:bible-sources": "tsx scripts/sync-bible-sources.ts",
-    "db:import:bible-json": "tsx scripts/import-bible-json.ts",
-    "db:import:bible-translations": "tsx scripts/import-bible-translations.ts",
     "test": "AUTH_ENABLED=false vitest run",
     "test:watch": "AUTH_ENABLED=false vitest",
     "test:coverage": "AUTH_ENABLED=false vitest run --coverage"
