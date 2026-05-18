@@ -1,0 +1,52 @@
+---
+description: Pre-commit quality and docs gate
+alwaysApply: true
+---
+
+# Pre-Commit Quality Gate
+
+Apply when preparing a change for **commit or PR readiness** (or when the user explicitly asks for a quality pass).
+
+**Out of scope:** brainstorming-only messages, pure Q&A, or “explain this file”—unless the user is about to commit those edits.
+
+**Related:** **`AGENTS.md`** (contributor command summary); CI mirrors these commands—see `docs/development-workflow.md` (CI parity table). Does not replace **`secret-commit-approval-gate`** or **`auth-secrets-safety`**.
+
+## Planning Mode
+
+- In planning mode, do not execute validation commands.
+- Defer this gate to execution mode after explicit user approval to implement/run checks.
+- If referencing status during planning, label it as last-known and not freshly executed.
+
+## Required Checks
+
+- Run: `pnpm run lint` (includes client ESLint/Stylelint and server ESLint as configured at repo root)
+- Run: `pnpm run tsc`
+- Run: `pnpm run test` (or `pnpm run test:changed` for a fast mid-session signal—still run full `test` before merge)
+- Run: `pnpm run build` when frontend/server behavior changed
+- If you change **reader / dark / sepia** behavior in `client/src/index.css`, run **`pnpm --filter client test`** (includes CSS guardrail tests such as `index.css.test.js`).
+
+## Documentation Gate
+
+When app/config/workflow behavior changes, update:
+
+- `README.md` and/or relevant `docs/*` files (including `docs/styleguide/` when patterns shift)
+- `CHANGELOG.md` under `## [Unreleased]`
+- `docs/plans/*.md` when a committed planning artifact is part of the change
+- `docs/conversation-running-log.md` for major session milestones (when this log process is active)
+
+**Large PRs:** follow post-merge optimization triggers in `docs/styleguide/frontend-patterns.md` and `docs/styleguide/backend-patterns.md` when applicable.
+
+## Database Gate
+
+If `server/db/schema.ts` or `database/schema.sql` changes:
+
+- Generate/commit migration files in `database/migrations/*` and update `database/migrations/meta/_journal.json` when required
+- Keep SQL schema and Drizzle schema in parity
+
+## Deployment/Auth Safety
+
+For auth/deploy changes, verify docs and env mapping updates:
+
+- `docs/deployment/README.md`
+- `docs/deployment/auth0-setup.md`
+- `docs/configuration.md`

@@ -1,0 +1,19 @@
+node_modules
+.pnpm-store
+.DS_Store
+.vscode
+*.log
+.env
+server/.env
+client/.env
+client/.env.local
+client/.env.*.local
+coverage
+client/coverage
+server/coverage
+
+# Nested / local clones — not part of this application (keep untracked)
+drive-gallery/
+workout-tracker/
+workout-tracker-mini/
+CSCI441-FitnessTracker/
