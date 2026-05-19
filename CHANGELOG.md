@@ -8,6 +8,7 @@ The format is inspired by Keep a Changelog and uses semantic-style version secti
 
 ### Added
 
+- **Prayer Partner MVP:** prayer-only DB (`0000_prayer_partner_init`), auth + prayer APIs, partner/list sessions (Option A), home recent-activity feed, partner **Pray now** on detail pages, and a slim client shell (no bible guest/reader routes).
 - Client: **`tailwind-merge`** in **`cn()`** (`@/lib/cn`) so shared `Button` / layout classes resolve conflicting Tailwind utilities correctly.
 - Client: **`@types/node`** (dev) for tests that read **`index.css`** from disk; **`reader-typography-css.guard.test.ts`** asserts immersive bottom-pad token and verse-row reader font CSS; **`App.test`** covers immersive chrome hide-on-scroll / show-on-click and verse **`reader-size-*`** classes from stored prefs.
 - Reader: **Immersive full screen** — chapter controls moved to a **bottom** bar with safe-area padding; **Exit full screen** stays hidden until a **timeout** (immediate when `prefers-reduced-motion: reduce`) or a **click** on the immersive shell (same click shows the bottom bar). **Verse text** controls open **verse actions**; shell clicks alone **do not** open verse actions. Clicks on **modals** or the **bottom bar** do not run that reveal. Telemetry: `reader_immersive_exit_revealed` with `reason: 'surface_click' | 'timeout'`. New chapter loads **scroll to top** when there is no saved scroll offset for that chapter key (fixes next/previous leaving the viewport scrolled). See **`docs/proposals/reader-immersive-chrome-scroll.md`**.
