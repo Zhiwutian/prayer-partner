@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import type {
   PrayerPartner,
   PrayerPartnerNote,
+  PrayerSession,
 } from '@shared/prayer-contracts';
 import { useToast } from '@/components/app/toast-context';
 import {
@@ -23,6 +24,11 @@ import {
   updatePrayerPartner,
   updatePrayerPartnerNote,
 } from '@/features/prayer-partners/prayer-partners-api';
+import {
+  createPartnerPrayerSession,
+  readPartnerPrayerSessions,
+} from '@/features/prayer/prayer-sessions-api';
+import { dispatchPrayerInsightsInvalidate } from '@/features/prayer/prayer-insights-events';
 import {
   prayerPartnerDetailRoutePath,
   prayerPartnerDetailRouteStateSchema,
@@ -72,6 +78,10 @@ export function PrayerPartnerDetailPage() {
   const parsedPartnerId = Number(partnerId);
   const [partner, setPartner] = useState<PrayerPartner | null>(null);
   const [notes, setNotes] = useState<PrayerPartnerNote[]>([]);
+  const [sessions, setSessions] = useState<
+    Pick<PrayerSession, 'prayerSessionId' | 'note' | 'createdAt'>[]
+  >([]);
+  const [prayerNote, setPrayerNote] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [name, setName] = useState('');
@@ -141,15 +151,25 @@ export function PrayerPartnerDetailPage() {
     }
     setIsLoading(true);
     try {
-      const [partnerPayload, notesPayload] = await Promise.all([
-        readPrayerPartner(parsedPartnerId),
-        readPrayerPartnerNotes(parsedPartnerId),
-      ]);
+      const [partnerPayload, notesPayload, sessionsPayload] = await Promise.all(
+        [
+          readPrayerPartner(parsedPartnerId),
+          readPrayerPartnerNotes(parsedPartnerId),
+          readPartnerPrayerSessions(parsedPartnerId),
+        ],
+      );
       setPartner(partnerPayload);
       setName(partnerPayload.name);
       setPrayerFocus(partnerPayload.prayerFocus);
       setImageUrl(partnerPayload.imageUrl ?? '');
       setNotes(notesPayload);
+      setSessions(
+        sessionsPayload.map((session) => ({
+          prayerSessionId: session.prayerSessionId,
+          note: session.note,
+          createdAt: session.createdAt,
+        })),
+      );
       setError('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load partner');
@@ -184,6 +204,26 @@ export function PrayerPartnerDetailPage() {
     } catch (err) {
       showToast({
         title: 'Could not update partner',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        variant: 'error',
+      });
+    }
+  }
+
+  async function onPrayNow(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!partner) return;
+    try {
+      await createPartnerPrayerSession(partner.partnerId, {
+        note: prayerNote.trim() ? prayerNote.trim() : null,
+      });
+      setPrayerNote('');
+      await loadDetail();
+      dispatchPrayerInsightsInvalidate();
+      showToast({ title: 'Prayer session logged', variant: 'success' });
+    } catch (err) {
+      showToast({
+        title: 'Could not log prayer session',
         description: err instanceof Error ? err.message : 'Please try again.',
         variant: 'error',
       });
@@ -325,6 +365,42 @@ export function PrayerPartnerDetailPage() {
             <Button variant="ghost">Back</Button>
           </Link>
         </div>
+      </Card>
+
+      <Card className="mb-4 space-y-3 border p-4">
+        <h2 className="text-base font-semibold text-slate-800">
+          Pray for this partner
+        </h2>
+        <form className="space-y-2" onSubmit={(event) => void onPrayNow(event)}>
+          <textarea
+            value={prayerNote}
+            onChange={(event) => setPrayerNote(event.target.value)}
+            rows={2}
+            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            placeholder="Optional note for this prayer time…"
+          />
+          <Button variant="primary" type="submit">
+            Pray now (log session)
+          </Button>
+        </form>
+        {sessions.length === 0 ? (
+          <p className="text-sm text-slate-600">No partner sessions logged yet.</p>
+        ) : (
+          <ul className="space-y-2">
+            {sessions.map((session) => (
+              <li
+                key={session.prayerSessionId}
+                className="rounded-md border border-slate-200 px-3 py-2 text-sm">
+                <p className="text-xs text-slate-500">
+                  {new Date(session.createdAt).toLocaleString()}
+                </p>
+                <p className="text-slate-700">
+                  {session.note || 'No note added.'}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
 
       <Card className="space-y-3 border p-4">

@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from '@/components/app/ErrorBoundary';
 import { ToastProvider } from '@/components/app/ToastProvider';
-import { AppStateProvider, PreferredTranslationProvider } from '@/state';
+import { AppStateProvider } from '@/state';
 import { BrowserRouter } from 'react-router-dom';
 import './index.css';
 
@@ -13,9 +13,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <ToastProvider>
         <BrowserRouter>
           <AppStateProvider>
-            <PreferredTranslationProvider>
-              <App />
-            </PreferredTranslationProvider>
+            <App />
           </AppStateProvider>
         </BrowserRouter>
       </ToastProvider>

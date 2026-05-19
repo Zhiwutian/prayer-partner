@@ -52,10 +52,10 @@ export function BrandLockup({ context, compact = false }: BrandLockupProps) {
     <div className={containerClassName}>
       <img
         src="/logo-glow-bible.svg"
-        alt="Scripture and Solace logo"
+        alt="Prayer Partner logo"
         className={logoClassName}
       />
-      <span className={titleClassName}>Scripture and Solace</span>
+      <span className={titleClassName}>Prayer Partner</span>
     </div>
   );
 }

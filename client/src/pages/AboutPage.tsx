@@ -1,96 +1,28 @@
 import { SectionHeader } from '@/components/ui';
-import { Link } from 'react-router-dom';
 
-/**
- * Render a simple About page to demonstrate route-level screens.
- */
+/** About Prayer Partner. */
 export function AboutPage() {
   return (
     <>
       <SectionHeader
-        title="About This Website"
-        description="Scripture & Solace offers calm, practical scripture guidance through Support, Search, Saved, and Reader routes."
+        title="About Prayer Partner"
+        description="A focused app for prayer partners, lists, sessions, and daily reminders."
       />
       <div className="space-y-4">
         <p className="text-base leading-relaxed text-slate-700">
-          Use <strong>Support</strong> for emotion-based scripture paths,
-          <strong> Search</strong> for guided/reference/keyword lookup, and
-          <strong> Saved</strong> to manage your saved passages and notes.
+          Use <strong>Home</strong> for your streak and recent activity,{' '}
+          <strong>Prayer Partners</strong> for individuals you pray for, and{' '}
+          <strong>Prayer Lists</strong> to group partners and log list sessions.
         </p>
         <p className="text-base leading-relaxed text-slate-700">
-          You can continue as guest for local use, or sign in for account-based
-          profile settings and synced saved scripture ownership.
+          Sign in to sync your data across devices. Prayer Partner uses a
+          separate database from our Bible app—accounts are per app.
         </p>
         <p className="text-base leading-relaxed text-slate-700">
-          Need a walkthrough? Open the{' '}
-          <Link
-            to="/tutorial"
-            className="font-semibold text-indigo-700 hover:text-indigo-600">
-            Tutorial
-          </Link>{' '}
-          route for route-by-route usage guidance.
+          List sessions and partner sessions are tracked separately on detail
+          pages; your home feed shows both with clear labels.
         </p>
       </div>
-
-      <section className="mt-6">
-        <h2 className="text-xl font-semibold text-slate-900">FAQ</h2>
-        <div className="mt-3 space-y-4">
-          <article className="rounded-md border border-slate-200 bg-white p-4">
-            <h3 className="text-base font-semibold text-slate-900">
-              How do I start getting support?
-            </h3>
-            <p className="mt-1 text-sm leading-relaxed text-slate-700">
-              Open the Support page and choose the feeling that best matches
-              your current state.
-            </p>
-            <Link
-              to="/"
-              className="mt-2 inline-block text-sm font-semibold text-indigo-700 hover:text-indigo-600">
-              Go to Support
-            </Link>
-          </article>
-
-          <article className="rounded-md border border-slate-200 bg-white p-4">
-            <h3 className="text-base font-semibold text-slate-900">
-              Can I search by verse reference or keyword?
-            </h3>
-            <p className="mt-1 text-sm leading-relaxed text-slate-700">
-              Yes. In Search, choose a Search Type, then use guided picker,
-              reference input, or keyword lookup.
-            </p>
-            <Link
-              to="/search"
-              className="mt-2 inline-block text-sm font-semibold text-indigo-700 hover:text-indigo-600">
-              Open Search
-            </Link>
-          </article>
-
-          <article className="rounded-md border border-slate-200 bg-white p-4">
-            <h3 className="text-base font-semibold text-slate-900">
-              How do saved scriptures work?
-            </h3>
-            <p className="mt-1 text-sm leading-relaxed text-slate-700">
-              Save verses from Search, then review and organize them on Saved.
-              You can adjust translations for saved items from the saved views.
-            </p>
-            <Link
-              to="/saved"
-              className="mt-2 inline-block text-sm font-semibold text-indigo-700 hover:text-indigo-600">
-              View Saved Scriptures
-            </Link>
-          </article>
-
-          <article className="rounded-md border border-slate-200 bg-white p-4">
-            <h3 className="text-base font-semibold text-slate-900">
-              Do I need to sign in?
-            </h3>
-            <p className="mt-1 text-sm leading-relaxed text-slate-700">
-              No. You can continue as guest. Signing in is recommended when you
-              want account-based identity and profile management.
-            </p>
-          </article>
-        </div>
-      </section>
     </>
   );
 }

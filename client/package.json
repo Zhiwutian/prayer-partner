@@ -1,5 +1,5 @@
 {
-  "name": "client",
+  "name": "prayer-partner-client",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -40,8 +40,8 @@
     "eslint-plugin-mdx": "^3.7.0",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.26",
+    "happy-dom": "^20.9.0",
     "jest-axe": "9.0.0",
-    "jsdom": "^28.1.0",
     "msw": "^2.12.10",
     "tailwindcss": "^4.2.1",
     "vite": "^7.3.1",
